@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>餐饮接单业务 · 收支与盈利追踪器</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --income: #16a34a;
+      --expense: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; }
+    .container { max-width: 820px; margin: 0 auto; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px;
+    }
+    header h1 { font-size: 1.25rem; color: var(--text); }
+    .btn-export {
+      background: #0f172a; color: white; border: none; padding: 8px 12px;
+      border-radius: 8px; font-size: 0.82rem; cursor: pointer; font-weight: 600;
+    }
+
+    .dashboard {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card); padding: 14px; border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04); border-left: 4px solid var(--primary);
+    }
+    .stat-card.inc { border-left-color: var(--income); }
+    .stat-card.exp { border-left-color: var(--expense); }
+    .stat-card.net { border-left-color: #f59e0b; }
+    .stat-card span { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .stat-card strong { font-size: 1.2rem; }
+    .text-inc { color: var(--income); }
+    .text-exp { color: var(--expense); }
+
+    .form-card {
+      background: var(--card); padding: 16px; border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 16px;
+    }
+    .form-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
+    .form-grid {
+      display: grid; grid-template-columns: 1fr; gap: 10px;
+    }
+    @media (min-width: 600px) {
+      .dashboard { grid-template-columns: repeat(4, 1fr); }
+      .form-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    input, select {
+      width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; background: white;
+    }
+    .btn-add {
+      background: var(--primary); color: white; border: none; padding: 12px;
+      border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; margin-top: 12px; width: 100%;
+    }
+
+    .table-card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow-x: auto;
+    }
+    .table-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 540px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-size: 0.85rem; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    .badge { padding: 3px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: bold; }
+    .badge-inc { background: #dcfce7; color: #15803d; }
+    .badge-exp { background: #fee2e2; color: #b91c1c; }
+    .btn-del { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 0.85rem; padding: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>💼 餐饮外包 · 盈利记账</h1>
+    <button class="btn-export" onclick="exportCSV()">📥 导出表格</button>
+  </header>
+
+  <div class="dashboard">
+    <div class="stat-card inc">
+      <span>总收入</span>
+      <strong class="text-inc" id="total-income">RM 0.00</strong>
+    </div>
+    <div class="stat-card exp">
+      <span>总花费</span>
+      <strong class="text-exp" id="total-expense">RM 0.00</strong>
+    </div>
+    <div class="stat-card net">
+      <span>净利润</span>
+      <strong id="net-profit">RM 0.00</strong>
+    </div>
+    <div class="stat-card">
+      <span>净利率 / 客户</span>
+      <strong id="margin-info">0% (0 家)</strong>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <h3>➕ 记一笔新收支</h3>
+    <div class="form-grid">
+      <select id="type" onchange="updateCategories()">
+        <option value="income">收入 (+ 客户付款)</option>
+        <option value="expense">花费 (- 成本支出)</option>
+      </select>
+      <select id="category"></select>
+      <input type="text" id="client" placeholder="商家名 (如: 豪记猪肠粉)" />
+      <input type="number" id="amount" step="0.01" inputmode="decimal" placeholder="金额 (RM)" />
+      <input type="date" id="date" />
+      <input type="text" id="note" placeholder="备注 (如: 50%定金 / 买立牌)" />
+    </div>
+    <button class="btn-add" onclick="addRecord()">保存记录</button>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <h3>📊 收支明细 (左右滑动查看)</h3>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>类型</th>
+          <th>分类</th>
+          <th>商家</th>
+          <th>金额</th>
+          <th>备注</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="record-list"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const categories = {
+    income: ["基础点单网页制作费", "高配版/多语言定制费", "上门食物拍摄服务费", "菜单修改/年度维护费", "其他服务收入"],
+    expense: ["独立域名购买", "亚克力二维码立牌/打印", "上门谈单交通/油费", "请老板喝茶/试吃", "AI工具/服务器费用", "其他杂项支出"]
+  };
+
+  const defaultRecords = [
+    { id: 1, date: "2026-12-08", type: "expense", category: "亚克力二维码立牌/打印", client: "豪记猪肠粉", amount: 15.00, note: "Shopee订购3个扫码牌" },
+    { id: 2, date: "2026-12-09", type: "income", category: "基础点单网页制作费", client: "豪记猪肠粉", amount: 125.00, note: "收到50%定金" },
+    { id: 3, date: "2026-12-10", type: "income", category: "基础点单网页制作费", client: "豪记猪肠粉", amount: 125.00, note: "系统上线尾款" }
+  ];
+
+  let records = [];
+  try {
+    records = JSON.parse(localStorage.getItem("kampar_biz_records")) || defaultRecords;
+  } catch (e) {
+    records = defaultRecords;
+  }
+
+  document.getElementById("date").valueAsDate = new Date();
+
+  function updateCategories() {
+    const type = document.getElementById("type").value;
+    const catSelect = document.getElementById("category");
+    catSelect.innerHTML = "";
+    categories[type].forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.innerText = c;
+      catSelect.appendChild(opt);
+    });
+  }
+
+  function saveAndRender() {
+    try {
+      localStorage.setItem("kampar_biz_records", JSON.stringify(records));
+    } catch (e) {}
+    renderTable();
+    updateDashboard();
+  }
+
+  function addRecord() {
+    const type = document.getElementById("type").value;
+    const category = document.getElementById("category").value;
+    const client = document.getElementById("client").value.trim() || "未命名商家";
+    const amount = parseFloat(document.getElementById("amount").value);
+    const date = document.getElementById("date").value;
+    const note = document.getElementById("note").value.trim() || "-";
+
+    if (!amount || amount <= 0) {
+      alert("请输入有效的金额 (RM)！");
+      return;
+    }
+
+    records.unshift({ id: Date.now(), date, type, category, client, amount, note });
+    document.getElementById("amount").value = "";
+    document.getElementById("note").value = "";
+    saveAndRender();
+  }
+
+  function deleteRecord(id) {
+    if (confirm("确定要删除这条记录吗？")) {
+      records = records.filter(r => r.id !== id);
+      saveAndRender();
+    }
+  }
+
+  function updateDashboard() {
+    let totalInc = 0, totalExp = 0;
+    const uniqueClients = new Set();
+
+    records.forEach(r => {
+      if (r.type === "income") {
+        totalInc += r.amount;
+        uniqueClients.add(r.client);
+      } else {
+        totalExp += r.amount;
+      }
+    });
+
+    const net = totalInc - totalExp;
+    const margin = totalInc > 0 ? ((net / totalInc) * 100).toFixed(1) : 0;
+
+    document.getElementById("total-income").innerText = `RM ${totalInc.toFixed(2)}`;
+    document.getElementById("total-expense").innerText = `RM ${totalExp.toFixed(2)}`;
+    const netEl = document.getElementById("net-profit");
+    netEl.innerText = `RM ${net.toFixed(2)}`;
+    netEl.style.color = net >= 0 ? "#16a34a" : "#dc2626";
+    document.getElementById("margin-info").innerText = `${margin}% (${uniqueClients.size} 家)`;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("record-list");
+    tbody.innerHTML = "";
+    records.forEach(r => {
+      const tr = document.createElement("tr");
+      const isInc = r.type === "income";
+      tr.innerHTML = `
+        <td>${r.date}</td>
+        <td><span class="badge ${isInc ? 'badge-inc' : 'badge-exp'}">${isInc ? '收入' : '花费'}</span></td>
+        <td>${r.category}</td>
+        <td><strong>${r.client}</strong></td>
+        <td style="font-weight:bold; color:${isInc ? '#16a34a' : '#dc2626'}">${isInc ? '+' : '-'} RM ${r.amount.toFixed(2)}</td>
+        <td>${r.note}</td>
+        <td><button class="btn-del" onclick="deleteRecord(${r.id})">删除</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function exportCSV() {
+    if (records.length === 0) return alert("当前没有数据可导出！");
+    let csv = "\uFEFF日期,类型,分类,商家,金额(RM),备注\n";
+    records.forEach(r => {
+      csv += `${r.date},${r.type === "income" ? "收入" : "花费"},${r.category},"${r.client}",${r.amount.toFixed(2)},"${r.note}"\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `餐饮接单报表_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  updateCategories();
+  saveAndRender();
+</script>
+</body>
+</html>
