@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>餐饮接单业务 · 收支与盈利追踪器</title>
+  <title>档口与生意 · 盈利记账</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -85,7 +85,7 @@
 
 <div class="container">
   <header>
-    <h1>💼 餐饮外包 · 盈利记账</h1>
+    <h1>💼 档口与生意 · 盈利记账</h1>
     <button class="btn-export" onclick="exportCSV()">📥 导出表格</button>
   </header>
 
@@ -103,8 +103,8 @@
       <strong id="net-profit">RM 0.00</strong>
     </div>
     <div class="stat-card">
-      <span>净利率 / 客户</span>
-      <strong id="margin-info">0% (0 家)</strong>
+      <span>净利率 / 档口数</span>
+      <strong id="margin-info">0% (0 个)</strong>
     </div>
   </div>
 
@@ -112,14 +112,14 @@
     <h3>➕ 记一笔新收支</h3>
     <div class="form-grid">
       <select id="type" onchange="updateCategories()">
-        <option value="income">收入 (+ 客户付款)</option>
         <option value="expense">花费 (- 成本支出)</option>
+        <option value="income">收入 (+ 营业收款)</option>
       </select>
       <select id="category"></select>
-      <input type="text" id="client" placeholder="商家名 (如: 豪记猪肠粉)" />
+      <input type="text" id="client" placeholder="档口/项目名 (如: 36号档口)" />
       <input type="number" id="amount" step="0.01" inputmode="decimal" placeholder="金额 (RM)" />
       <input type="date" id="date" />
-      <input type="text" id="note" placeholder="备注 (如: 50%定金 / 买立牌)" />
+      <input type="text" id="note" placeholder="备注 (如: 买食材 / 交电费)" />
     </div>
     <button class="btn-add" onclick="addRecord()">保存记录</button>
   </div>
@@ -134,7 +134,7 @@
           <th>日期</th>
           <th>类型</th>
           <th>分类</th>
-          <th>商家</th>
+          <th>档口/项目</th>
           <th>金额</th>
           <th>备注</th>
           <th>操作</th>
@@ -146,16 +146,25 @@
 </div>
 
 <script>
+  // 已按你的要求更新支出与收入分类
   const categories = {
-    income: ["基础点单网页制作费", "高配版/多语言定制费", "上门食物拍摄服务费", "菜单修改/年度维护费", "其他服务收入"],
-    expense: ["独立域名购买", "亚克力二维码立牌/打印", "上门谈单交通/油费", "请老板喝茶/试吃", "AI工具/服务器费用", "其他杂项支出"]
+    expense: [
+      "进货",
+      "水电费",
+      "器具损坏补新",
+      "店租",
+      "日常消费"
+    ],
+    income: [
+      "日常营业额 (现金)",
+      "电子钱包收款 (TNG/QR)",
+      "外卖/预订收入",
+      "网页/外包服务费",
+      "其他收入"
+    ]
   };
 
-  const defaultRecords = [
-    { id: 1, date: "2026-12-08", type: "expense", category: "亚克力二维码立牌/打印", client: "豪记猪肠粉", amount: 15.00, note: "Shopee订购3个扫码牌" },
-    { id: 2, date: "2026-12-09", type: "income", category: "基础点单网页制作费", client: "豪记猪肠粉", amount: 125.00, note: "收到50%定金" },
-    { id: 3, date: "2026-12-10", type: "income", category: "基础点单网页制作费", client: "豪记猪肠粉", amount: 125.00, note: "系统上线尾款" }
-  ];
+  const defaultRecords = [];
 
   let records = [];
   try {
@@ -189,7 +198,7 @@
   function addRecord() {
     const type = document.getElementById("type").value;
     const category = document.getElementById("category").value;
-    const client = document.getElementById("client").value.trim() || "未命名商家";
+    const client = document.getElementById("client").value.trim() || "默认档口";
     const amount = parseFloat(document.getElementById("amount").value);
     const date = document.getElementById("date").value;
     const note = document.getElementById("note").value.trim() || "-";
@@ -233,7 +242,7 @@
     const netEl = document.getElementById("net-profit");
     netEl.innerText = `RM ${net.toFixed(2)}`;
     netEl.style.color = net >= 0 ? "#16a34a" : "#dc2626";
-    document.getElementById("margin-info").innerText = `${margin}% (${uniqueClients.size} 家)`;
+    document.getElementById("margin-info").innerText = `${margin}% (${uniqueClients.size} 个)`;
   }
 
   function renderTable() {
@@ -257,7 +266,7 @@
 
   function exportCSV() {
     if (records.length === 0) return alert("当前没有数据可导出！");
-    let csv = "\uFEFF日期,类型,分类,商家,金额(RM),备注\n";
+    let csv = "\uFEFF日期,类型,分类,档口/项目,金额(RM),备注\n";
     records.forEach(r => {
       csv += `${r.date},${r.type === "income" ? "收入" : "花费"},${r.category},"${r.client}",${r.amount.toFixed(2)},"${r.note}"\n`;
     });
@@ -265,7 +274,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `餐饮接单报表_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = `档口盈利报表_${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
   }
 
